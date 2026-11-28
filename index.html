@@ -348,6 +348,7 @@ tfoot td{font-weight:600;border-bottom:0}
       <button id="nextM" aria-label="Próximo mês"><svg width="16" height="16" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="actions">
+      <button class="btn" id="acctBtn" type="button" hidden></button>
       <button class="btn" id="openStrat"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V8l4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Estratégia</button>
       <button class="btn" id="openPrefs"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="8" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/><circle cx="6" cy="12" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/></svg>Ajustes</button>
     </div>
@@ -489,6 +490,17 @@ tfoot td{font-weight:600;border-bottom:0}
 <aside class="drawer" id="prefsDrawer" aria-label="Ajustes" aria-hidden="true">
   <header><h2>Ajustes</h2><button class="icon-btn" data-close>Fechar</button></header>
   <div class="body">
+    <div id="acctBox" hidden><h3 style="font-size:15px;margin-bottom:6px">Conta e sincronização</h3>
+      <div id="acctOut">
+        <p class="hint">Entre com seu e-mail para guardar seus dados na nuvem e ver tudo igual no celular e no computador. Eu mando um link de acesso, sem senha.</p>
+        <div class="crow" style="grid-template-columns:minmax(0,1fr) auto"><input id="acctEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="Seu e-mail"><button class="btn primary" id="acctSend" type="button">Enviar link</button></div>
+      </div>
+      <div id="acctIn" hidden>
+        <p class="hint">Conectado como <b id="acctWho"></b>. Seus dados ficam guardados na sua conta e sincronizam entre aparelhos.</p>
+        <button class="btn" id="acctOutBtn" type="button" style="margin-top:8px">Sair desta conta</button>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--line);width:100%;margin-top:16px">
+    </div>
     <div class="field"><label for="pLow">Avisar quando o saldo ficar abaixo de (R$)</label><input id="pLow" inputmode="decimal"></div>
     <div class="field"><label for="pPace">Avisar sobre o ritmo de gastos</label>
       <select id="pPace"><option value="on">Sim, me avise se o mês tende a fechar no vermelho</option><option value="off">Não precisa</option></select></div>
@@ -763,7 +775,129 @@ function normSettings(s){
     limits:Array.isArray(s.limits) ? s.limits.filter(l => l && String(l.name || '').trim() && +l.amount > 0).map(l => ({name:String(l.name).trim().slice(0,40), amount:Math.round(+l.amount*100)/100})) : [],
     cards:Array.isArray(s.cards) ? s.cards.filter(c => c && c.id && c.name).map(c => ({id:String(c.id), name:String(c.name).slice(0,24), closeDay:Math.min(31, Math.max(1, +c.closeDay || 1)), dueDay:Math.min(31, Math.max(1, +c.dueDay || 10))})) : [], prefs:Object.assign(d.prefs, s.prefs||{})};
 }
+/* ---------- Supabase (site fora do claude.ai): login por e-mail e sincronização ---------- */
+const SUPA = {url: 'https://rzosndycgdkwkbmrjmfu.supabase.co', key: 'sb_publishable_rPjsaBEF9Lf_TafQQX-OnQ_2pY9Butw'}; // preenchido com a URL e a chave pública (anon) do projeto Supabase
+const SUPA_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+const supa = {client: null, user: null};
+const supaOn = () => !window.claude && !!(SUPA.url && SUPA.key);
+async function supaClient(){
+  if (supa.client) return supa.client;
+  const { createClient } = await import(SUPA_LIB);
+  supa.client = createClient(SUPA.url, SUPA.key, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
+  return supa.client;
+}
+const supaErr = error => { const e = new Error(error.message || 'erro'); e.code = error.code || 'unavailable'; return e; };
+async function supaLoadAll(c, uid){
+  const s = await c.from('settings').select('data').eq('user_id', uid).maybeSingle();
+  if (s.error) throw supaErr(s.error);
+  const tx = [];
+  for (let from = 0; ; from += 1000){
+    const r = await c.from('transactions').select('id,data').eq('user_id', uid).order('id').range(from, from + 999);
+    if (r.error) throw supaErr(r.error);
+    for (const row of r.data) tx.push(Object.assign({}, row.data, {id: row.id}));
+    if (r.data.length < 1000) break;
+  }
+  return {settings: s.data ? s.data.data : null, tx};
+}
+async function supaBulk(c, uid, list){
+  for (let i = 0; i < list.length; i += 500){
+    const rows = list.slice(i, i + 500).map(t => { const {id, ...body} = t; return {user_id: uid, id, data: body, updated_at: new Date().toISOString()}; });
+    const r = await c.from('transactions').upsert(rows); if (r.error) throw supaErr(r.error);
+  }
+}
+async function initSupa(){
+  let c;
+  try { c = await supaClient(); } catch { renderAcct(); return fallbackLocal('Não consegui carregar o login agora. Seus dados ficam salvos neste navegador por enquanto.'); }
+  c.auth.onAuthStateChange((ev, session) => {
+    const was = supa.user?.id, now = session?.user?.id || null;
+    if ((ev === 'SIGNED_IN' && now && now !== was && state.loaded) || (ev === 'SIGNED_OUT' && was)) location.reload();
+  });
+  const { data: { session } } = await c.auth.getSession();
+  if (!session){ renderAcct(); return fallbackLocal(null); }
+  const uid = session.user.id; supa.user = session.user; renderAcct();
+  // mesma interface do armazenamento do claude.ai, para o resto do app não precisar mudar
+  store.mode = 'cloud'; store.uid = uid;
+  store.sRef = {set: async body => { const r = await c.from('settings').upsert({user_id: uid, data: body, updated_at: new Date().toISOString()}); if (r.error) throw supaErr(r.error); }};
+  store.txCol = {doc: id => ({
+    set: async body => { const r = await c.from('transactions').upsert({user_id: uid, id, data: body, updated_at: new Date().toISOString()}); if (r.error) throw supaErr(r.error); },
+    delete: async () => { const r = await c.from('transactions').delete().eq('user_id', uid).eq('id', id); if (r.error) throw supaErr(r.error); }
+  })};
+  $('#storeNote').textContent = 'Seus dados ficam guardados na sua conta e sincronizam entre os aparelhos em que você entrar.';
+  const timer = setTimeout(() => showSync('Ainda não consegui buscar seus dados. Assim que a conexão responder, tudo aparece aqui.'), 10000);
+  let cloud;
+  try { cloud = await supaLoadAll(c, uid); }
+  catch { clearTimeout(timer); store.mode = 'local'; return fallbackLocal('Não consegui buscar seus dados da conta agora. Mostrando o que está salvo neste navegador.'); }
+  clearTimeout(timer); showSync(null);
+  if (cloud.settings) state.settings = normSettings(cloud.settings);
+  state.tx = cloud.tx; state.loaded = true; renderAll(); ensureRecurring();
+  supaMigrate(c, uid, cloud);
+  // tempo real: o que muda em outro aparelho aparece aqui na hora
+  c.channel('bussola-' + uid)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'transactions', filter: 'user_id=eq.' + uid}, p => {
+      if (p.eventType === 'DELETE'){ const id = p.old && p.old.id; if (id) state.tx = state.tx.filter(t => t.id !== id); }
+      else if (p.new){ const t = Object.assign({}, p.new.data, {id: p.new.id}); state.tx = [...state.tx.filter(x => x.id !== t.id), t]; }
+      renderAll();
+    })
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'settings', filter: 'user_id=eq.' + uid}, p => {
+      if (p.new && p.new.data){ state.settings = normSettings(p.new.data); renderAll(); }
+    })
+    .subscribe();
+  // ao voltar para a aba, confere se algo mudou enquanto ela estava parada
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    try { const d = await supaLoadAll(c, uid); if (d.settings) state.settings = normSettings(d.settings); state.tx = d.tx; renderAll(); } catch {}
+  });
+}
+async function supaMigrate(c, uid, cloud){
+  const flag = 'bussola-migrado-' + uid; let done = false; try { done = localStorage.getItem(flag) === '1'; } catch {}
+  const local = lsRead(), ltx = local && Array.isArray(local.tx) ? local.tx : [];
+  if (done || !ltx.length) return;
+  const have = new Set(cloud.tx.map(t => t.id)), missing = ltx.filter(t => t && t.id && !have.has(t.id));
+  const mark = () => { try { localStorage.setItem(flag, '1'); } catch {} };
+  if (!missing.length){ mark(); return; }
+  const up = async () => {
+    try {
+      if (!cloud.settings && local.settings){ state.settings = normSettings(local.settings); await store.sRef.set(JSON.parse(JSON.stringify(state.settings))); }
+      await supaBulk(c, uid, missing);
+      state.tx = [...state.tx, ...missing]; mark(); showSync(null); renderAll();
+      toast(`<b>Pronto!</b> ${missing.length} lançamentos deste navegador agora estão na sua conta.`, 7000);
+    } catch { toast('<b>Não consegui enviar agora.</b> Tente de novo em alguns segundos.'); }
+  };
+  if (!cloud.tx.length && !cloud.settings) return up();
+  const b = $('#syncBanner'); b.hidden = false;
+  b.innerHTML = `<span>Este navegador tem <b>${missing.length} lançamentos</b> que ainda não estão na sua conta.</span><button class="btn" id="migGo">Enviar para a conta</button><button class="btn ghost" id="migNo">Agora não</button>`;
+  $('#migGo').onclick = () => { b.hidden = true; up(); };
+  $('#migNo').onclick = () => { b.hidden = true; mark(); };
+}
+function renderAcct(){
+  const on = supaOn(), btn = $('#acctBtn');
+  $('#acctBox').hidden = !on; btn.hidden = !on; if (!on) return;
+  const u = supa.user;
+  btn.textContent = u ? '☁ Sincronizado' : 'Entrar';
+  btn.title = u ? 'Conectado como ' + (u.email || '') : 'Entrar para sincronizar entre aparelhos';
+  $('#acctOut').hidden = !!u; $('#acctIn').hidden = !u;
+  if (u) $('#acctWho').textContent = u.email || '';
+}
+$('#acctBtn').addEventListener('click', () => $('#openPrefs').click());
+$('#acctSend').addEventListener('click', async () => {
+  const email = $('#acctEmail').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ $('#acctEmail').focus(); return toast('Digite um e-mail válido.'); }
+  const b = $('#acctSend'); b.disabled = true;
+  try {
+    const c = await supaClient();
+    const r = await c.auth.signInWithOtp({email, options: {emailRedirectTo: location.origin + location.pathname}});
+    if (r.error) throw r.error;
+    toast(`<b>Link enviado para ${esc(email)}.</b> Abra o e-mail neste aparelho e toque no link para entrar. Confira o spam se não chegar.`, 9000);
+  } catch(e){
+    toast(e && /rate|seconds/i.test(e.message || '') ? '<b>Muitos pedidos seguidos.</b> Espere um pouco antes de pedir outro link.' : '<b>Não consegui enviar o link.</b> Confira o e-mail e tente de novo.');
+  }
+  b.disabled = false;
+});
+$('#acctOutBtn').addEventListener('click', async () => { try { const c = await supaClient(); await c.auth.signOut(); } catch {} location.reload(); });
+
 async function initStore(){
+  if (supaOn()) return initSupa();
+  renderAcct();
   let db = null, id = null;
   try {
     if (window.claude && typeof window.claude.use === 'function'){
