@@ -244,7 +244,12 @@ tfoot td{font-weight:600;border-bottom:0}
 .tips svg{margin-top:2px}
 /* Contas fixas */
 .recs{display:flex;flex-direction:column;gap:8px}
-.rec{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid transparent}
+.rmore{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;padding:2px 6px;border-radius:6px}
+.rmore:hover,.rmore[aria-expanded="true"]{background:var(--surface);color:var(--ink)}
+.rec .ra{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.rec .ra .btn{padding:5px 10px;font-size:12px}
+.rec .ra .btn.confirm{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
+.rec{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid transparent}
 .rec.pending{border:1px dashed var(--info-line);background:var(--info-bg)}
 .rec.soon{border-color:var(--warn-line)}
 .rec .day{font-family:var(--f-mono);text-align:center;line-height:1.05;color:var(--muted);font-size:10px;text-transform:uppercase}
@@ -1508,21 +1513,43 @@ function renderRecs(s){
     const daysTo = Math.round((new Date(x.date) - new Date(today())) / 864e5);
     const label = st === 'soon' ? (daysTo === 0 ? 'vence hoje' : daysTo === 1 ? 'vence amanhã' : `vence em ${daysTo} dias`) : ST_LABEL[st];
     const amount = x.posted ? x.posted.amount : r.amount;
-    const canConfirm = st === 'pending' && !demo && !r.demo;
+    const canConfirm = st === 'pending' && !demo && !r.demo, own = !demo && !r.demo, open = own && openRecId === r.id;
     return `<div class="rec ${st === 'pending' ? 'pending' : st === 'soon' ? 'soon' : ''}" data-id="${esc(r.id)}">
       <div class="day">dia<b>${String(Math.min(r.day, daysIn(ym))).padStart(2,'0')}</b></div>
-      <div class="nm"><div title="${esc(r.desc)}">${b ? `<span style="color:${esc(b.color)}">●</span> ` : ''}${esc(r.desc)}</div><div><span class="st ${st}">${label}</span>${r.mode === 'confirm' && !x.posted ? ' · valor varia' : ''}</div></div>
+      <div class="nm"><div title="${esc(r.desc)}">${b ? `<span style="color:${esc(b.color)}">●</span> ` : ''}${esc(r.desc)}</div><div><span class="st ${st}">${label}</span>${r.mode === 'confirm' && !x.posted ? ' · valor varia' : ''}${r.until ? ` · até ${monthShort(r.until)}` : ''}</div></div>
       <div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'} ${fmt(amount)}</div>
+      ${own ? `<button class="rmore" data-ract="more" aria-expanded="${open}" aria-label="Opções de ${esc(r.desc)}">⋯</button>` : '<span></span>'}
       ${canConfirm ? `<div class="cf"><input id="cf_${esc(r.id)}" inputmode="decimal" value="${String(r.amount).replace('.', ',')}" aria-label="Valor deste mês"><button class="btn primary" data-ract="ok">Confirmar</button><button class="btn ghost" data-ract="skip">Pular este mês</button></div>` : ''}
+      ${open ? `<div class="ra">
+        <button class="btn" data-ract="edit">Editar</button>
+        ${x.skipped ? '<button class="btn" data-ract="unskip">Voltar a lançar este mês</button>' : !x.posted && !canConfirm ? '<button class="btn" data-ract="skip">Pular este mês</button>' : ''}
+        ${!r.until || r.until > ym ? '<button class="btn" data-ract="stop">Encerrar depois deste mês</button>' : ''}
+        <button class="btn danger" data-ract="del">Remover</button>
+      </div>` : ''}
     </div>`;
   }).join('');
+}
+let openRecId = null;
+function startEditRec(r){
+  editingRec = r.id; $('#rTitle').textContent = 'Editar conta fixa'; $('#rCancel').hidden = false;
+  $('#rType').value = r.type; fillRecBuckets(); $('#rDay').value = r.day; $('#rDesc').value = r.desc; $('#rAmount').value = String(r.amount).replace('.', ',');
+  $('#rBucket').value = r.bucket || ''; $('#rCat').value = r.cat || ''; $('#rMode').value = r.mode; $('#rFrom').value = r.from; $('#rUntil').value = r.until || '';
 }
 $('#recs').addEventListener('click', e => {
   const b = e.target.closest('[data-ract]'); if (!b) return;
   if (store.readonly) return toast('<b>Somente leitura.</b>');
   const id = b.closest('.rec').dataset.id, r = state.settings.recurring.find(x => x.id === id); if (!r) return;
-  const ym = state.month;
-  if (b.dataset.ract === 'skip'){ r.skip = [...(r.skip || []), ym]; persistSettings(); renderAll(); toast(`<b>${esc(r.desc)}</b> pulada em ${monthShort(ym)}.`); return; }
+  const ym = state.month, act = b.dataset.ract;
+  if (act === 'more'){ openRecId = openRecId === id ? null : id; renderAll(); return; }
+  if (act === 'edit'){ openRecId = null; renderRecList(); startEditRec(r); openDrawer('#recDrawer'); $('#rDesc').focus(); return; }
+  if (act === 'unskip'){ r.skip = (r.skip || []).filter(m => m !== ym); openRecId = null; persistSettings(); renderAll(); ensureRecurring(); toast(`<b>${esc(r.desc)}</b> volta a valer em ${monthShort(ym)}.`); return; }
+  if (act === 'stop'){ r.until = ym; openRecId = null; persistSettings(); renderAll(); toast(`<b>${esc(r.desc)}</b> vale até ${monthShort(ym)}. Nos meses seguintes ela não aparece mais.`, 6500); return; }
+  if (act === 'del'){
+    if (!b.classList.contains('confirm')){ b.classList.add('confirm'); b.textContent = 'Confirmar remoção?'; setTimeout(() => { if (b.isConnected){ b.classList.remove('confirm'); b.textContent = 'Remover'; } }, 3500); return; }
+    state.settings.recurring = state.settings.recurring.filter(x => x.id !== id); openRecId = null; persistSettings(); renderAll();
+    toast(`<b>${esc(r.desc)}</b> deixou de ser conta fixa. O que já foi lançado continua no histórico, e dá para apagar lá se quiser.`, 7000); return;
+  }
+  if (act === 'skip'){ r.skip = [...(r.skip || []), ym]; openRecId = null; persistSettings(); renderAll(); toast(`<b>${esc(r.desc)}</b> pulada em ${monthShort(ym)}.`); return; }
   const v = parseMoney($('#cf_' + id).value); if (!(v > 0)) return toast('Digite o valor deste mês, por exemplo 287,40.');
   const t = recToTx(r, ym, v); state.tx = [...state.tx.filter(x => x.id !== t.id), t]; state.fresh = t.id; renderAll(); persistTx(t);
   toast(`<b>${esc(r.desc)} confirmada:</b> ${fmt(v)}${v > r.amount * 1.15 ? `. Veio ${pct((v/r.amount-1)*100)} acima do normal. Vale dar uma espiada no porquê.` : v < r.amount * .9 ? '. Veio mais leve que o normal, ótimo!' : '.'}`, 6500);
@@ -1547,12 +1574,7 @@ $('#rCancel').addEventListener('click', resetRecForm);
 $('#rList').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return;
   const id = b.closest('.tl').dataset.id, r = state.settings.recurring.find(x => x.id === id); if (!r) return;
-  if (b.dataset.r === 'edit'){
-    editingRec = id; $('#rTitle').textContent = 'Editar conta fixa'; $('#rCancel').hidden = false;
-    $('#rType').value = r.type; fillRecBuckets(); $('#rDay').value = r.day; $('#rDesc').value = r.desc; $('#rAmount').value = String(r.amount).replace('.', ',');
-    $('#rBucket').value = r.bucket || ''; $('#rCat').value = r.cat || ''; $('#rMode').value = r.mode; $('#rFrom').value = r.from; $('#rUntil').value = r.until || '';
-    $('#rDesc').focus(); return;
-  }
+  if (b.dataset.r === 'edit'){ startEditRec(r); $('#rDesc').focus(); return; }
   if (!b.classList.contains('confirm')){ b.classList.add('confirm'); b.textContent = 'Confirmar?'; setTimeout(() => { if (b.isConnected){ b.classList.remove('confirm'); b.textContent = 'Remover'; } }, 3500); return; }
   state.settings.recurring = state.settings.recurring.filter(x => x.id !== id); persistSettings(); renderRecList(); renderAll();
   toast(`<b>${esc(r.desc)}</b> deixou de ser conta fixa. O que já foi lançado continua no histórico.`);
