@@ -282,7 +282,9 @@ tfoot td{font-weight:600;border-bottom:0}
 .qprev .tg.in{background:var(--ok-bg);color:var(--ok-ink)}
 .qprev .tg.out{background:var(--warn-bg);color:var(--warn-ink)}
 .link-btn{border:0;background:none;color:var(--accent);font-weight:600;font-size:12px;padding:8px 0 0;align-self:flex-start}
-#txForm:not([hidden]){margin-top:12px}
+.modeseg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border-radius:10px;padding:3px;gap:3px;margin-bottom:12px}
+.modeseg button{border:0;background:transparent;padding:7px;border-radius:8px;font-weight:600;font-size:13px;color:var(--muted)}
+.modeseg button[aria-pressed="true"]{background:var(--surface);box-shadow:var(--shadow);color:var(--ink)}
 /* Painéis recolhíveis */
 .panel[data-collapse] > .panel-head h2{cursor:pointer;display:inline-flex;align-items:center;gap:6px;user-select:none}
 .col-chev{color:var(--muted);transition:transform .2s;flex:none}
@@ -416,11 +418,14 @@ body.gated .wrap{display:none!important}
     <aside class="side">
       <section class="panel">
         <div class="panel-head"><h2 id="formTitle">Novo lançamento</h2><span style="display:flex;gap:2px"><button class="icon-btn" id="openImport" type="button">Importar extrato</button><button class="icon-btn" id="cancelEdit" hidden>Cancelar</button></span></div>
+        <div class="modeseg" role="group" aria-label="Jeito de lançar">
+          <button type="button" data-mode="quick" aria-pressed="true">⚡ Rápido</button>
+          <button type="button" data-mode="full" aria-pressed="false">📝 Completo</button>
+        </div>
         <div class="quick">
           <input id="qText" placeholder="Ex.: pizza 45 delivery" autocomplete="off" maxlength="120" aria-label="Lançamento rápido" aria-describedby="qPreview">
           <p class="hint" id="qPreview">Escreva o que foi e o valor, depois Enter. Ex.: “mercado 230”, “salário 5200”, “uber 32 ontem”, “tênis 600 10x nubank”.</p>
         </div>
-        <button type="button" class="link-btn" id="formToggle" aria-expanded="false" aria-controls="txForm">Formulário completo ▾</button>
         <form class="add" id="txForm" autocomplete="off" hidden>
           <div class="seg" role="group" aria-label="Tipo">
             <button type="button" data-v="in" aria-pressed="false">+ Entrada</button>
@@ -1975,11 +1980,15 @@ const UI_KEY = 'bussola-ui-v1';
 const ui = (() => { let o = null; try { o = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch {} return Object.assign({collapsed:{evo:true, hist:true}, form:false}, o || {}); })();
 const uiWrite = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} };
 function setForm(open){
-  $('#txForm').hidden = !open; const b = $('#formToggle');
-  b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Esconder formulário ▴' : 'Formulário completo ▾';
+  $('#txForm').hidden = !open; document.querySelector('.quick').hidden = open;
+  document.querySelectorAll('.modeseg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'full') === open)));
   ui.form = open; uiWrite();
 }
-$('#formToggle').addEventListener('click', () => setForm($('#txForm').hidden));
+document.querySelector('.modeseg').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b) return;
+  const full = b.dataset.mode === 'full'; setForm(full);
+  (full ? $('#fAmount') : $('#qText')).focus();
+});
 const CHEV = '<svg class="col-chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 document.querySelectorAll('.panel[data-collapse]').forEach(p => {
   const k = p.dataset.collapse, h = p.querySelector('.panel-head h2');
