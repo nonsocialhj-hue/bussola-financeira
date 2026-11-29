@@ -329,6 +329,27 @@ tfoot td{font-weight:600;border-bottom:0}
 .al-list li span{color:var(--muted)}
 @media (max-width:560px){ .sb-head{display:none} .sb-count{margin-left:auto} }
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70}
+/* Aprenda */
+.lrn-search{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.lrn-search:focus{border-color:var(--accent);outline:none}
+.lrn-list{display:flex;flex-direction:column;gap:16px}
+.lrn-group{display:flex;flex-direction:column;gap:6px}
+.lrn-btn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px}
+.lrn-btn:hover{border-color:var(--accent)}
+.lrn-btn b{font-family:var(--f-display);font-size:14px}
+.lrn-btn span{grid-column:1;font-size:12px;color:var(--muted)}
+.lrn-btn i{grid-column:2;grid-row:1/3;color:var(--muted);font-style:normal}
+.lrn-art{display:flex;flex-direction:column;gap:14px}
+.lrn-art h3{font-size:22px;font-weight:800}
+.lrn-art .lead{margin:0;color:var(--muted);font-size:14px}
+.lrn-sec{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.lrn-sec .label{display:block;margin-bottom:4px}
+.lrn-sec p,.lrn-sec ul{margin:0;font-size:14px;line-height:1.6}
+.lrn-sec ul{padding-left:18px}
+.lrn-sec.ex{border-left-color:var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;padding:10px 12px}
+.lrn-sec.warn{border-left-color:var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);border-radius:0 10px 10px 0;padding:10px 12px}
+.lrn-sec.warn .label{color:inherit}
+.lrn-rel{display:flex;flex-wrap:wrap;gap:6px}
 /* Tela de entrada (site com conta) */
 body.gated .wrap{display:none!important}
 #gate{min-height:calc(100vh - 68px);display:grid;place-items:center}
@@ -359,6 +380,7 @@ body.gated .wrap{display:none!important}
     </div>
     <div class="actions">
       <button class="btn" id="acctBtn" type="button" hidden></button>
+      <button class="btn" id="openLearn" type="button"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.2c1.8-.7 3.9-.6 6 .8 2.1-1.4 4.2-1.5 6-.8v9.6c-1.8-.7-3.9-.6-6 .8-2.1-1.4-4.2-1.5-6-.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 4v9.6" stroke="currentColor" stroke-width="1.5"/></svg>Aprenda</button>
       <button class="btn" id="openStrat"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V8l4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Estratégia</button>
       <button class="btn" id="openPrefs"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="8" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/><circle cx="6" cy="12" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/></svg>Ajustes</button>
     </div>
@@ -487,6 +509,7 @@ body.gated .wrap{display:none!important}
   <header><h2>Sua estratégia</h2><button class="icon-btn" data-close>Fechar</button></header>
   <div class="body">
     <p class="hint">A regra 50·30·20 é um ponto de partida. Quando a vida muda (salário novo, uma meta, uma dívida para quitar), ajuste as partes aqui. Cada versão vale a partir do mês escolhido, e os meses anteriores continuam com o plano que valia na época.</p>
+    <button type="button" class="link-btn" data-learn="liquidez" style="padding-top:0">Onde deixar o dinheiro da parte Futuro? Entenda as opções ›</button>
     <div><div class="label" style="margin-bottom:8px">Modelos prontos</div><div class="chips" id="presets"></div></div>
     <div class="stack" id="sStack"></div>
     <div id="sRows" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -540,6 +563,7 @@ body.gated .wrap{display:none!important}
   <header><h2 id="gTitle">Nova meta</h2><button class="icon-btn" data-close>Fechar</button></header>
   <div class="body">
     <p class="hint">Dê um nome, um valor e um prazo. Depois, ao registrar uma saída numa parte de reserva (como Futuro), escolha a meta e o app acompanha o progresso e diz quanto guardar por mês.</p>
+    <button type="button" class="link-btn" data-learn="reserva" style="padding-top:0">O que é reserva de emergência e quanto guardar? ›</button>
     <div class="field"><label for="gName">Nome da meta</label><input id="gName" maxlength="40" placeholder="Ex.: Viagem para o Nordeste"></div>
     <div class="row2">
       <div class="field"><label for="gTarget">Valor da meta (R$)</label><input id="gTarget" inputmode="decimal" placeholder="6.000,00"></div>
@@ -592,6 +616,19 @@ body.gated .wrap{display:none!important}
     <div class="imp-list" id="impList"></div>
   </div>
   <footer><span class="hint" id="impSum"></span><button class="btn primary" id="impGo" disabled>Importar</button></footer>
+</aside>
+
+<aside class="drawer" id="learnDrawer" aria-label="Aprenda" aria-hidden="true">
+  <header><h2 id="lrnTitle">Aprenda</h2><span style="display:flex;gap:4px"><button class="icon-btn" id="lrnBack" type="button" hidden>‹ Voltar</button><button class="icon-btn" data-close>Fechar</button></span></header>
+  <div class="body" id="lrnBody">
+    <div id="lrnHome">
+      <p class="hint" style="margin-bottom:12px">Explicações rápidas sobre dinheiro, sem economês. Toque num tema para ler.</p>
+      <input id="lrnSearch" type="search" class="lrn-search" placeholder="Buscar: CDB, Selic, imposto..." aria-label="Buscar tema">
+      <div class="lrn-list" id="lrnList"></div>
+    </div>
+    <article class="lrn-art" id="lrnArt" hidden></article>
+  </div>
+  <footer><p class="hint" style="margin:0">Conteúdo educativo, não é recomendação de investimento. Os números dos exemplos são hipotéticos, e as regras e taxas mudam com o tempo.</p></footer>
 </aside>
 
 <aside class="drawer" id="limDrawer" aria-label="Limites por categoria" aria-hidden="true">
@@ -2141,6 +2178,145 @@ $('#impGo').addEventListener('click', async () => {
   impRows = []; impParsed = []; $('#impList').innerHTML = ''; $('#impInfo').textContent = ''; impSum();
   toast(`<b>${add.length} lançamentos importados.</b> Mostrando ${monthName(state.month)}. Dá para editar ou excluir qualquer um no histórico.`, 7000);
 });
+
+/* ---------- Aprenda: explicações financeiras ---------- */
+// Conteúdo educativo, escrito para não envelhecer: exemplos com taxas hipotéticas, sem números "do momento".
+const LEARN_GROUPS = ['O básico', 'As taxas', 'Renda fixa', 'Impostos e custos'];
+const LEARN = [
+  {id:'reserva', g:0, t:'Reserva de emergência', s:'O colchão para imprevistos', tags:'emergencia colchao imprevisto desemprego',
+   o:'É um dinheiro guardado só para imprevistos: perder o emprego, um problema de saúde, o carro quebrar. Não é para viagem nem para compras.',
+   c:'<ul><li>O tamanho costuma ser de <b>3 a 6 meses dos seus gastos essenciais</b> para quem tem salário fixo, e de <b>6 a 12 meses</b> para autônomos e quem tem renda variável.</li><li>Precisa estar num lugar onde dá para <b>sacar no mesmo dia</b> (liquidez diária) e com <b>baixo risco</b>.</li><li>Montar a reserva vem antes de investir em coisas mais arriscadas.</li></ul>',
+   e:'Se seus gastos essenciais (aluguel, contas, mercado, transporte) somam <b>R$ 2.500 por mês</b>, uma reserva de 6 meses é <b>R$ 15.000</b>. Guardando R$ 500 por mês, você chega lá em 30 meses.',
+   k:'Investimentos com carência ou que podem valer menos se você vender antes do prazo não servem para a reserva: na hora do aperto, o dinheiro precisa estar disponível e inteiro.',
+   r:['liquidez','tesouro-selic','cdb','fgc'], act:'meta'},
+  {id:'juros-compostos', g:0, t:'Juros compostos', s:'Juros sobre juros', tags:'rendimento tempo longo prazo',
+   o:'É quando o rendimento de um mês passa a render também nos meses seguintes. É o famoso "juros sobre juros".',
+   c:'<ul><li>No começo o efeito parece pequeno; com o tempo, os juros passam a crescer mais rápido do que os seus próprios aportes.</li><li>Os três fatores que mais pesam: <b>quanto</b> você guarda, a <b>taxa</b> e, principalmente, <b>por quanto tempo</b>.</li><li>Funciona contra você também: é assim que crescem as dívidas do cartão e do cheque especial.</li></ul>',
+   e:'Guardando <b>R$ 300 por mês</b> a uma taxa hipotética de <b>0,8% ao mês</b>, em 10 anos você teria cerca de <b>R$ 60 mil</b>: R$ 36 mil saíram do seu bolso e uns <b>R$ 24 mil vieram dos juros</b>.',
+   k:'Dívida com juros altos anula qualquer investimento. Quitar o cartão rotativo costuma "render" mais do que aplicar o dinheiro.',
+   r:['inflacao','cdi']},
+  {id:'inflacao', g:0, t:'Inflação', s:'Por que o dinheiro perde valor', tags:'precos poder de compra ipca',
+   o:'É o aumento geral dos preços ao longo do tempo. Com inflação, o mesmo dinheiro compra menos coisas.',
+   c:'<ul><li>No Brasil, a inflação oficial é medida pelo <b>IPCA</b>.</li><li>Dinheiro parado na conta, sem render, perde poder de compra todo mês.</li><li>Um investimento só fez você "ganhar" de verdade se rendeu <b>acima da inflação</b>. Isso se chama ganho real.</li></ul>',
+   e:'Com uma inflação hipotética de <b>5% ao ano</b>, o que custa R$ 100 hoje vai custar cerca de <b>R$ 105</b> daqui a um ano. Se seu dinheiro rendeu 4% no período, você ficou um pouco mais pobre, mesmo com mais reais na conta.',
+   k:'Olhe sempre o rendimento descontando a inflação, não só o número bruto.',
+   r:['ipca','tesouro-ipca']},
+  {id:'selic', g:1, t:'Selic', s:'A taxa básica de juros do país', tags:'copom banco central juros basica',
+   o:'É a taxa básica de juros da economia brasileira. Ela serve de referência para quase todos os outros juros do país.',
+   c:'<ul><li>Quem define a meta da Selic é o <b>Copom</b>, comitê do Banco Central, em reuniões a cada cerca de 45 dias (8 por ano).</li><li>Para segurar a inflação, o Banco Central <b>sobe</b> a Selic: o crédito fica mais caro, as pessoas consomem menos e os preços desaceleram.</li><li>Quando a inflação está controlada, ele pode <b>baixar</b> a Selic para estimular a economia.</li><li>Selic alta: investimentos de renda fixa rendem mais, empréstimos ficam mais caros. Selic baixa: o contrário.</li></ul>',
+   e:'Se a Selic sobe de uma taxa hipotética de 10% para 12% ao ano, um investimento que acompanha a Selic passa a render mais, e a parcela de um financiamento novo tende a ficar mais cara.',
+   k:'A Selic muda ao longo do ano. Para saber o valor atual, consulte o site do Banco Central.',
+   r:['cdi','tesouro-selic','poupanca']},
+  {id:'cdi', g:1, t:'CDI', s:'A régua da renda fixa', tags:'certificado deposito interbancario 100% do cdi',
+   o:'CDI quer dizer Certificado de Depósito Interbancário. Na prática, é a taxa de juros que os bancos cobram uns dos outros em empréstimos de um dia.',
+   c:'<ul><li>O CDI anda quase colado na Selic, normalmente um pouquinho abaixo.</li><li>Virou a principal <b>régua</b> para comparar investimentos de renda fixa: quando um CDB promete "100% do CDI", ele rende o mesmo que essa taxa.</li><li>"110% do CDI" rende 10% a mais que o CDI; "90% do CDI" rende 10% a menos.</li></ul>',
+   e:'Com um CDI hipotético de <b>10% ao ano</b>, R$ 1.000 aplicados a <b>100% do CDI</b> rendem cerca de R$ 100 em um ano (antes do imposto). A <b>120% do CDI</b>, cerca de R$ 120.',
+   k:'Compare sempre o rendimento <b>depois do imposto</b>: 90% do CDI isento de IR pode render mais do que 100% do CDI com IR.',
+   r:['selic','cdb','lci-lca','ir']},
+  {id:'ipca', g:1, t:'IPCA', s:'O termômetro oficial da inflação', tags:'inflacao ibge indice precos',
+   o:'É o Índice Nacional de Preços ao Consumidor Amplo, o índice oficial de inflação do Brasil, calculado pelo IBGE.',
+   c:'<ul><li>O IBGE pesquisa todo mês os preços de uma cesta de produtos e serviços que as famílias consomem (alimentação, moradia, transporte, saúde...).</li><li>O governo define uma <b>meta de inflação</b>, e o Banco Central usa a Selic para tentar mantê-la dentro dela.</li><li>Vários investimentos pagam "IPCA + uma taxa", o que protege o dinheiro da inflação.</li></ul>',
+   e:'Se o IPCA do ano for, hipoteticamente, <b>4%</b>, um investimento de <b>IPCA + 6%</b> rendeu algo perto de <b>10%</b> no ano, sendo 6% de ganho real.',
+   k:'A sua inflação pessoal pode ser diferente do IPCA: depende do que você mais consome.',
+   r:['inflacao','tesouro-ipca','selic']},
+  {id:'poupanca', g:2, t:'Poupança', s:'Simples, mas costuma render menos', tags:'caderneta aniversario tr isenta',
+   o:'É a aplicação mais conhecida do Brasil. Fácil de abrir em qualquer banco, isenta de Imposto de Renda e protegida pelo FGC.',
+   c:'<ul><li>A regra de rendimento depende da Selic: quando a Selic está <b>acima de 8,5% ao ano</b>, a poupança rende <b>0,5% ao mês + TR</b>; quando está <b>igual ou abaixo</b>, rende <b>70% da Selic + TR</b>.</li><li>O rendimento cai uma vez por mês, no <b>"aniversário"</b> do depósito. Sacar antes da data faz perder o rendimento daquele mês.</li></ul>',
+   e:'Com 0,5% ao mês, R$ 1.000 rendem cerca de <b>R$ 5 por mês</b>, ou uns R$ 62 em um ano (mais a TR, que costuma ser pequena).',
+   k:'Mesmo com a isenção de imposto, a poupança costuma render menos do que opções de renda fixa com o mesmo nível de segurança.',
+   r:['cdb','tesouro-selic','fgc']},
+  {id:'cdb', g:2, t:'CDB', s:'Você empresta dinheiro para o banco', tags:'certificado deposito bancario renda fixa banco',
+   o:'CDB é o Certificado de Depósito Bancário. Ao comprar um, você empresta dinheiro ao banco, e ele devolve depois com juros.',
+   c:'<ul><li><b>Pós-fixado:</b> rende um percentual do CDI (ex.: 100% do CDI). É o mais comum.</li><li><b>Prefixado:</b> você já sabe a taxa no dia da aplicação (ex.: 12% ao ano).</li><li><b>Híbrido:</b> IPCA + uma taxa fixa.</li><li>Pode ter <b>liquidez diária</b> (saca quando quiser) ou só no <b>vencimento</b>.</li><li>Tem Imposto de Renda pela tabela regressiva e é protegido pelo <b>FGC</b>.</li></ul>',
+   e:'R$ 1.000 a <b>100% do CDI</b>, com um CDI hipotético de 10% ao ano, rendem cerca de <b>R$ 100 em um ano</b>. Com IR de 17,5% sobre esse ganho (prazo acima de 1 ano), sobram uns <b>R$ 82,50 líquidos</b>.',
+   k:'Taxas muito acima da média costumam vir de bancos menores e mais arriscados. Respeite o limite do FGC e confira se o CDB tem liquidez diária antes de usar como reserva.',
+   r:['cdi','fgc','ir','lci-lca']},
+  {id:'lci-lca', g:2, t:'LCI e LCA', s:'Isentas de Imposto de Renda', tags:'letra credito imobiliario agronegocio isenta',
+   o:'São Letras de Crédito Imobiliário (LCI) e do Agronegócio (LCA). Funcionam como um CDB, mas o dinheiro financia o setor imobiliário ou o agronegócio.',
+   c:'<ul><li>Para pessoa física, são <b>isentas de Imposto de Renda</b>.</li><li>São protegidas pelo <b>FGC</b>, como o CDB.</li><li>Costumam ter um <b>prazo mínimo</b> antes de poder resgatar (carência), de alguns meses.</li></ul>',
+   e:'Uma LCI que paga <b>90% do CDI</b> pode render mais que um CDB de <b>100% do CDI</b>: no CDB, depois de 17,5% de IR, sobra o equivalente a uns 82,5% do CDI.',
+   k:'Por causa da carência, normalmente não servem para a reserva de emergência. Confira o prazo antes de aplicar.',
+   r:['cdb','fgc','ir','liquidez']},
+  {id:'tesouro-selic', g:2, t:'Tesouro Selic', s:'Emprestar para o governo, acompanhando a Selic', tags:'tesouro direto titulo publico lft reserva',
+   o:'É um título público do Tesouro Direto. Você empresta dinheiro ao governo federal e recebe de volta corrigido pela Selic.',
+   c:'<ul><li>O rendimento acompanha a <b>Selic</b>.</li><li>É um dos investimentos de <b>menor risco</b> do país, com garantia do Tesouro Nacional.</li><li>Oscila muito pouco de um dia para o outro, por isso é muito usado para <b>reserva de emergência</b>.</li><li>Dá para resgatar em qualquer dia útil.</li><li>Tem IR pela tabela regressiva e pode ter taxa de custódia da B3.</li></ul>',
+   e:'Com uma Selic hipotética de 10% ao ano, R$ 5.000 no Tesouro Selic rendem cerca de <b>R$ 500 brutos em um ano</b>, antes do imposto.',
+   k:'Não é coberto pelo FGC, porque a garantia é do próprio governo. As regras da taxa de custódia mudam de tempos em tempos: confira no site do Tesouro Direto.',
+   r:['selic','reserva','tesouro-prefixado','ir']},
+  {id:'tesouro-prefixado', g:2, t:'Tesouro Prefixado', s:'Taxa combinada no dia da compra', tags:'tesouro direto titulo publico ltn marcacao a mercado',
+   o:'É um título público em que você já sabe, no dia da compra, quanto vai receber se ficar até o vencimento.',
+   c:'<ul><li>A taxa é fixa (ex.: 11% ao ano) até a data de vencimento.</li><li>Antes do vencimento, o preço do título sobe e desce todo dia conforme os juros do mercado. Isso se chama <b>marcação a mercado</b>.</li><li>Se os juros do mercado sobem, o título que você tem perde valor no curto prazo (e vice-versa).</li></ul>',
+   e:'Você compra um prefixado a <b>11% ao ano</b> com vencimento em 3 anos. Ficando até o fim, recebe exatamente o combinado. Se precisar vender antes num momento de juros em alta, pode receber <b>menos</b> do que o previsto, e até menos do que aplicou.',
+   k:'Só aplique o dinheiro que você consegue deixar até o vencimento.',
+   r:['tesouro-ipca','tesouro-selic','liquidez']},
+  {id:'tesouro-ipca', g:2, t:'Tesouro IPCA+', s:'Proteção contra a inflação', tags:'tesouro direto titulo publico ntn-b inflacao aposentadoria',
+   o:'É um título público que paga a <b>inflação (IPCA) mais uma taxa fixa</b>. Garante ganho acima da inflação para quem fica até o vencimento.',
+   c:'<ul><li>Muito usado para objetivos de <b>longo prazo</b>, como aposentadoria ou a faculdade dos filhos.</li><li>Também tem <b>marcação a mercado</b>: o preço oscila antes do vencimento, às vezes bastante.</li><li>Existe a versão com juros semestrais, que paga parte do rendimento a cada 6 meses.</li></ul>',
+   e:'Num título de <b>IPCA + 6%</b>, se a inflação de um ano for 4%, o rendimento fica perto de <b>10%</b> naquele ano, mantendo seu poder de compra e somando 6% de ganho real.',
+   k:'Quanto mais longo o vencimento, maior a oscilação no caminho. Não é lugar para a reserva de emergência.',
+   r:['ipca','tesouro-prefixado','inflacao']},
+  {id:'fgc', g:2, t:'FGC', s:'A "garantia" de até R$ 250 mil', tags:'fundo garantidor de creditos seguro banco quebra',
+   o:'É o Fundo Garantidor de Créditos. Se um banco quebrar, ele devolve o dinheiro de quem tinha certas aplicações lá.',
+   c:'<ul><li>Cobre até <b>R$ 250 mil por CPF, por instituição</b> (ou grupo financeiro), com um teto total de <b>R$ 1 milhão a cada 4 anos</b>.</li><li>Protege: <b>poupança, CDB, LCI, LCA, LC</b> e saldo em conta corrente.</li><li>Não protege: <b>Tesouro Direto</b> (garantido pelo governo), fundos de investimento, ações e criptomoedas.</li></ul>',
+   e:'Com R$ 400 mil em CDBs de um único banco que quebrou, o FGC devolve até R$ 250 mil. Dividindo entre dois bancos de grupos diferentes, tudo ficaria coberto.',
+   k:'O reembolso pode levar alguns meses. O FGC é uma rede de proteção, não um motivo para escolher bancos arriscados.',
+   r:['cdb','lci-lca','poupanca']},
+  {id:'liquidez', g:2, t:'Liquidez e carência', s:'Quando você pode sacar', tags:'resgate saque prazo vencimento d+0 d+1',
+   o:'<b>Liquidez</b> é a facilidade de transformar o investimento em dinheiro na conta. <b>Carência</b> é o prazo mínimo antes de poder sacar.',
+   c:'<ul><li><b>Liquidez diária:</b> saca em qualquer dia útil (ex.: alguns CDBs, Tesouro Selic).</li><li><b>No vencimento:</b> o dinheiro só volta na data final (ex.: muitos CDBs e LCIs).</li><li>O prazo do dinheiro cair na conta aparece como D+0 (no mesmo dia), D+1 (no dia seguinte) e assim por diante.</li></ul>',
+   e:'Para a reserva de emergência e para metas de curto prazo, liquidez diária faz diferença. Para uma meta daqui a 3 anos, um investimento com vencimento em 3 anos pode pagar mais.',
+   k:'Combine o prazo do investimento com o prazo do seu objetivo. É o jeito mais simples de não precisar vender na hora errada.',
+   r:['reserva','tesouro-selic','lci-lca']},
+  {id:'ir', g:3, t:'Imposto de Renda na renda fixa', s:'A tabela regressiva', tags:'ir imposto tabela regressiva aliquota 22,5 15',
+   o:'Na maioria das aplicações de renda fixa (CDB, Tesouro Direto), o Imposto de Renda é cobrado <b>só sobre o rendimento</b>, nunca sobre o valor aplicado.',
+   c:'<ul><li>Quanto mais tempo o dinheiro fica, menor a alíquota:</li><li>até 180 dias: <b>22,5%</b></li><li>de 181 a 360 dias: <b>20%</b></li><li>de 361 a 720 dias: <b>17,5%</b></li><li>acima de 720 dias: <b>15%</b></li><li>O imposto já é descontado automaticamente no resgate.</li></ul>',
+   e:'R$ 10.000 renderam R$ 1.000 em 400 dias. A alíquota é 17,5% sobre os R$ 1.000: <b>R$ 175 de imposto</b>, e você recebe R$ 10.825.',
+   k:'Poupança, LCI e LCA são isentas para pessoa física. As regras de tributação podem mudar por lei, então confira a regra em vigor.',
+   r:['iof','cdb','lci-lca']},
+  {id:'iof', g:3, t:'IOF', s:'O imposto de quem saca muito cedo', tags:'imposto operacoes financeiras 30 dias',
+   o:'É o Imposto sobre Operações Financeiras. Na renda fixa, ele só aparece se você resgatar nos <b>primeiros 30 dias</b>.',
+   c:'<ul><li>Incide sobre o rendimento, de forma regressiva: no 1º dia leva <b>96%</b> do rendimento e vai caindo até <b>zero no 30º dia</b>.</li><li>Depois de 30 dias, não há IOF.</li><li>Poupança não tem IOF.</li></ul>',
+   e:'Se você aplicar e sacar depois de 10 dias, uma boa parte do pouco que rendeu vai para o IOF, e ainda tem o IR em cima do que sobrar.',
+   k:'Para o dinheiro que pode precisar a qualquer momento, isso pesa pouco, porque o valor é pequeno. Mas vale evitar aplicar e sacar em seguida.',
+   r:['ir','liquidez']}
+];
+const learnById = id => LEARN.find(a => a.id === id);
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function renderLearnList(){
+  const q = norm($('#lrnSearch').value.trim());
+  const hit = a => !q || norm([a.t, a.s, a.tags, a.o, a.c, a.e].join(' ').replace(/<[^>]+>/g, ' ')).includes(q);
+  const html = LEARN_GROUPS.map((g, gi) => {
+    const items = LEARN.filter(a => a.g === gi && hit(a));
+    return items.length ? `<div class="lrn-group"><span class="label">${esc(g)}</span>${items.map(a => `<button type="button" class="lrn-btn" data-lrn="${esc(a.id)}"><b>${esc(a.t)}</b><span>${esc(a.s)}</span><i>›</i></button>`).join('')}</div>` : '';
+  }).join('');
+  $('#lrnList').innerHTML = html || '<p class="hint">Nenhum tema encontrado. Tente outra palavra, como "imposto" ou "tesouro".</p>';
+}
+function showLearnHome(){
+  $('#lrnHome').hidden = false; $('#lrnArt').hidden = true; $('#lrnBack').hidden = true; $('#lrnTitle').textContent = 'Aprenda';
+  renderLearnList(); $('#lrnBody').scrollTop = 0;
+}
+function showLearnArt(id){
+  const a = learnById(id); if (!a) return showLearnHome();
+  $('#lrnHome').hidden = true; $('#lrnArt').hidden = false; $('#lrnBack').hidden = false; $('#lrnTitle').textContent = LEARN_GROUPS[a.g];
+  const rel = (a.r || []).map(learnById).filter(Boolean);
+  $('#lrnArt').innerHTML = `<h3>${esc(a.t)}</h3><p class="lead">${esc(a.s)}</p>
+    <div class="lrn-sec"><span class="label">O que é</span><p>${a.o}</p></div>
+    <div class="lrn-sec"><span class="label">Como funciona</span>${a.c}</div>
+    <div class="lrn-sec ex"><span class="label">Exemplo</span><p>${a.e}</p></div>
+    <div class="lrn-sec warn"><span class="label">Cuidado</span><p>${a.k}</p></div>
+    ${a.act === 'meta' ? '<button type="button" class="btn primary" id="lrnGoal" style="align-self:flex-start">Criar minha meta de reserva</button>' : ''}
+    ${rel.length ? `<div><span class="label" style="display:block;margin-bottom:6px">Veja também</span><div class="lrn-rel">${rel.map(r => `<button type="button" class="chip" data-lrn="${esc(r.id)}">${esc(r.t)}</button>`).join('')}</div></div>` : ''}`;
+  $('#lrnBody').scrollTop = 0;
+}
+function openLearn(id){ closeDrawers(); $('#lrnSearch').value = ''; if (id) showLearnArt(id); else showLearnHome(); openDrawer('#learnDrawer'); }
+$('#openLearn').addEventListener('click', () => openLearn(null));
+$('#lrnSearch').addEventListener('input', renderLearnList);
+$('#lrnBack').addEventListener('click', showLearnHome);
+$('#learnDrawer').addEventListener('click', e => {
+  const b = e.target.closest('[data-lrn]'); if (b) return showLearnArt(b.dataset.lrn);
+  if (e.target.closest('#lrnGoal')){ closeDrawers(); openGoal(null); $('#gName').value = 'Reserva de emergência'; goalPreview(); $('#gTarget').focus(); }
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-learn]'); if (b) openLearn(b.dataset.learn); });
 
 /* ---------- ajustes ---------- */
 $('#openPrefs').addEventListener('click', () => { const p = state.settings.prefs; $('#pLow').value = String(p.lowBalance).replace('.', ','); $('#pPace').value = p.pace; openDrawer('#prefsDrawer'); });
