@@ -1603,8 +1603,21 @@ $('#rSave').addEventListener('click', () => {
   const type = $('#rType').value, old = editingRec ? state.settings.recurring.find(x => x.id === editingRec) : null;
   const r = {id: old ? old.id : 'r' + uid(), type, amount, desc, day, from, until: until || null, mode: $('#rMode').value, bucket: type === 'out' ? $('#rBucket').value : null, cat: $('#rCat').value.trim(), skip: old ? (old.skip || []) : [], goal: old ? old.goal || null : null};
   if (old) state.settings.recurring = state.settings.recurring.map(x => x.id === r.id ? r : x); else state.settings.recurring.push(r);
+  // lançamentos desta conta já feitos neste mês (ou adiante) acompanham a mudança
+  let synced = 0;
+  if (old){
+    const cur = ymOf(today());
+    for (const t of state.tx.filter(x => x.rec === r.id && ymOf(x.date) >= cur)){
+      const ym = ymOf(t.date);
+      if (!recActive(r, ym)) continue;
+      // valor confirmado à mão (conta que varia) é mantido; o resto segue a conta fixa
+      const keepAmount = old.mode === 'confirm' && Math.abs(t.amount - old.amount) > 0.005;
+      const nt = {...t, type: r.type, desc: r.desc, cat: r.cat, bucket: r.type === 'out' ? r.bucket : null, date: recDate(r, ym), amount: keepAmount ? t.amount : r.amount};
+      state.tx = state.tx.map(x => x.id === t.id ? nt : x); persistTx(nt); synced++;
+    }
+  }
   persistSettings(); resetRecForm(); renderRecList(); renderAll(); ensureRecurring();
-  toast(old ? `<b>${esc(desc)} atualizada.</b> Vale para os próximos lançamentos.` : `<b>${esc(desc)} cadastrada.</b> ${r.mode === 'auto' ? `Todo dia ${day} eu lanço ${fmt(amount)} sozinho.` : `Todo dia ${day} eu te lembro de confirmar o valor.`}`, 6500);
+  toast(old ? `<b>${esc(desc)} atualizada.</b> ${synced ? `Também atualizei ${synced === 1 ? 'o lançamento deste mês' : `os ${synced} lançamentos já feitos`}.` : 'Vale para os próximos lançamentos.'}` :`<b>${esc(desc)} cadastrada.</b> ${r.mode === 'auto' ? `Todo dia ${day} eu lanço ${fmt(amount)} sozinho.` : `Todo dia ${day} eu te lembro de confirmar o valor.`}`, 6500);
 });
 
 /* Conselheiro com IA removido em 2026-11-28; volta quando o app der retorno financeiro. */
