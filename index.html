@@ -329,6 +329,16 @@ tfoot td{font-weight:600;border-bottom:0}
 .al-list li span{color:var(--muted)}
 @media (max-width:560px){ .sb-head{display:none} .sb-count{margin-left:auto} }
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70}
+/* Tela de entrada (site com conta) */
+body.gated .wrap{display:none!important}
+#gate{min-height:calc(100vh - 68px);display:grid;place-items:center}
+.gate-card{width:min(400px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:28px 24px;display:flex;flex-direction:column;gap:14px;text-align:center}
+.gate-card h1{font-size:26px;font-weight:800}
+.gate-card p{margin:0;color:var(--muted);font-size:14px}
+.gate-card input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px;font-size:15px;width:100%}
+.gate-card input:focus{border-color:var(--accent);outline:none}
+.gate-card .btn{justify-content:center;padding:12px}
+.gate-sent{background:var(--ok-bg);color:var(--ok-ink);border-radius:12px;padding:12px;font-size:13px;text-align:left}
 
 @media (max-width:1180px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (max-width:900px){ .main{grid-template-columns:minmax(0,1fr)} .side{position:static} .split{grid-template-columns:minmax(0,1fr)} }
@@ -596,6 +606,17 @@ tfoot td{font-weight:600;border-bottom:0}
 </aside>
 
 
+<section id="gate" hidden>
+  <form class="gate-card" id="gateForm" novalidate>
+    <svg width="48" height="48" viewBox="0 0 40 40" aria-hidden="true" style="margin:0 auto"><circle cx="20" cy="20" r="18" fill="none" stroke="var(--accent)" stroke-width="2.5"/><path d="M20 6 L24 20 L20 34 L16 20 Z" fill="var(--accent)" opacity=".25"/><path d="M20 6 L24 20 L16 20 Z" fill="var(--accent)"/><circle cx="20" cy="20" r="2.4" fill="var(--ink)"/></svg>
+    <h1>Bússola</h1>
+    <p>Entre com seu e-mail para ver suas finanças. Eu mando um link de acesso, sem senha. Seus dados ficam na sua conta e aparecem iguais em todos os seus aparelhos.</p>
+    <input id="gateEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="Seu e-mail" required>
+    <button class="btn primary" id="gateSend" type="submit">Enviar link de acesso</button>
+    <div class="gate-sent" id="gateSent" hidden></div>
+  </form>
+</section>
+
 <canvas id="confetti" hidden></canvas>
 <div class="toasts" id="toasts"></div>
 
@@ -813,7 +834,7 @@ async function initSupa(){
     if ((ev === 'SIGNED_IN' && now && now !== was && state.loaded) || (ev === 'SIGNED_OUT' && was)) location.reload();
   });
   const { data: { session } } = await c.auth.getSession();
-  if (!session){ renderAcct(); return fallbackLocal(null); }
+  if (!session){ renderAcct(); return showGate(); }
   const uid = session.user.id; supa.user = session.user; renderAcct();
   // mesma interface do armazenamento do claude.ai, para o resto do app não precisar mudar
   store.mode = 'cloud'; store.uid = uid;
@@ -879,19 +900,38 @@ function renderAcct(){
   if (u) $('#acctWho').textContent = u.email || '';
 }
 $('#acctBtn').addEventListener('click', () => $('#openPrefs').click());
-$('#acctSend').addEventListener('click', async () => {
-  const email = $('#acctEmail').value.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ $('#acctEmail').focus(); return toast('Digite um e-mail válido.'); }
-  const b = $('#acctSend'); b.disabled = true;
+// envia o link de acesso; devolve true se deu certo
+async function sendLink(email, btn){
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('Digite um e-mail válido.'); return false; }
+  btn.disabled = true;
   try {
     const c = await supaClient();
     const r = await c.auth.signInWithOtp({email, options: {emailRedirectTo: location.origin + location.pathname}});
     if (r.error) throw r.error;
-    toast(`<b>Link enviado para ${esc(email)}.</b> Abra o e-mail neste aparelho e toque no link para entrar. Confira o spam se não chegar.`, 9000);
+    return true;
   } catch(e){
-    toast(e && /rate|seconds/i.test(e.message || '') ? '<b>Muitos pedidos seguidos.</b> Espere um pouco antes de pedir outro link.' : '<b>Não consegui enviar o link.</b> Confira o e-mail e tente de novo.');
-  }
-  b.disabled = false;
+    toast(e && /rate|seconds/i.test(e.message || '') ? '<b>Muitos pedidos seguidos.</b> Espere um minuto antes de pedir outro link.' : '<b>Não consegui enviar o link.</b> Confira o e-mail e tente de novo.');
+    return false;
+  } finally { btn.disabled = false; }
+}
+$('#acctSend').addEventListener('click', async () => {
+  const email = $('#acctEmail').value.trim();
+  if (await sendLink(email, $('#acctSend'))) toast(`<b>Link enviado para ${esc(email)}.</b> Abra o e-mail neste aparelho e toque no link para entrar. Confira o spam se não chegar.`, 9000);
+});
+// tela de entrada: no site, os dados só aparecem depois do login
+function showGate(){
+  document.body.classList.add('gated'); $('#gate').hidden = false;
+  try { const last = localStorage.getItem('bussola-ultimo-email'); if (last) $('#gateEmail').value = last; } catch {}
+  $('#gateEmail').focus();
+}
+$('#gateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('#gateEmail').value.trim();
+  if (!(await sendLink(email, $('#gateSend')))) return;
+  try { localStorage.setItem('bussola-ultimo-email', email); } catch {}
+  const s = $('#gateSent'); s.hidden = false;
+  s.innerHTML = `<b>Link enviado para ${esc(email)}.</b><br>Abra o e-mail <b>neste aparelho</b> e toque no link para entrar. Se não chegar em alguns minutos, confira o spam.`;
+  $('#gateSend').textContent = 'Enviar de novo';
 });
 $('#acctOutBtn').addEventListener('click', async () => { try { const c = await supaClient(); await c.auth.signOut(); } catch {} location.reload(); });
 
