@@ -507,7 +507,9 @@ body.gated .wrap{display:none!important}
       </div>
       <div id="acctIn" hidden>
         <p class="hint">Conectado como <b id="acctWho"></b>. Seus dados ficam guardados na sua conta e sincronizam entre aparelhos.</p>
-        <button class="btn" id="acctOutBtn" type="button" style="margin-top:8px">Sair desta conta</button>
+        <div class="field" style="margin-top:10px"><label for="acctPass">Senha para entrar sem precisar do e-mail</label>
+          <div class="crow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:0"><input id="acctPass" type="password" autocomplete="new-password" placeholder="Nova senha (mín. 8 caracteres)"><button class="btn" id="acctPassSave" type="button">Salvar senha</button></div></div>
+        <button class="btn" id="acctOutBtn" type="button" style="margin-top:10px">Sair desta conta</button>
       </div>
       <hr style="border:0;border-top:1px solid var(--line);width:100%;margin-top:16px">
     </div>
@@ -610,9 +612,11 @@ body.gated .wrap{display:none!important}
   <form class="gate-card" id="gateForm" novalidate>
     <svg width="48" height="48" viewBox="0 0 40 40" aria-hidden="true" style="margin:0 auto"><circle cx="20" cy="20" r="18" fill="none" stroke="var(--accent)" stroke-width="2.5"/><path d="M20 6 L24 20 L20 34 L16 20 Z" fill="var(--accent)" opacity=".25"/><path d="M20 6 L24 20 L16 20 Z" fill="var(--accent)"/><circle cx="20" cy="20" r="2.4" fill="var(--ink)"/></svg>
     <h1>Bússola</h1>
-    <p>Entre com seu e-mail para ver suas finanças. Eu mando um link de acesso, sem senha. Seus dados ficam na sua conta e aparecem iguais em todos os seus aparelhos.</p>
+    <p>Entre para ver suas finanças. Seus dados ficam na sua conta e aparecem iguais em todos os seus aparelhos.</p>
     <input id="gateEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="Seu e-mail" required>
-    <button class="btn primary" id="gateSend" type="submit">Enviar link de acesso</button>
+    <input id="gatePass" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
+    <button class="btn primary" id="gateSend" type="submit">Entrar</button>
+    <button class="btn ghost" id="gateLink" type="button">Primeiro acesso ou esqueci a senha: receber link por e-mail</button>
     <div class="gate-sent" id="gateSent" hidden></div>
   </form>
 </section>
@@ -852,6 +856,7 @@ async function initSupa(){
   if (cloud.settings) state.settings = normSettings(cloud.settings);
   state.tx = cloud.tx; state.loaded = true; renderAll(); ensureRecurring();
   supaMigrate(c, uid, cloud);
+  try { if (!localStorage.getItem('bussola-tem-senha') && !localStorage.getItem('bussola-dica-senha')){ localStorage.setItem('bussola-dica-senha', '1'); setTimeout(() => toast('<b>Dica:</b> crie uma senha em <b>Ajustes › Conta</b> para entrar sem precisar do link por e-mail.', 9000), 1500); } } catch {}
   // tempo real: o que muda em outro aparelho aparece aqui na hora
   c.channel('bussola-' + uid)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'transactions', filter: 'user_id=eq.' + uid}, p => {
@@ -924,14 +929,42 @@ function showGate(){
   try { const last = localStorage.getItem('bussola-ultimo-email'); if (last) $('#gateEmail').value = last; } catch {}
   $('#gateEmail').focus();
 }
-$('#gateForm').addEventListener('submit', async e => {
-  e.preventDefault();
+async function gateLink(){
   const email = $('#gateEmail').value.trim();
-  if (!(await sendLink(email, $('#gateSend')))) return;
+  if (!(await sendLink(email, $('#gateLink')))) return;
   try { localStorage.setItem('bussola-ultimo-email', email); } catch {}
   const s = $('#gateSent'); s.hidden = false;
-  s.innerHTML = `<b>Link enviado para ${esc(email)}.</b><br>Abra o e-mail <b>neste aparelho</b> e toque no link para entrar. Se não chegar em alguns minutos, confira o spam.`;
-  $('#gateSend').textContent = 'Enviar de novo';
+  s.innerHTML = `<b>Link enviado para ${esc(email)}.</b><br>Abra o e-mail <b>neste aparelho e neste navegador</b> e toque no link para entrar. Depois, crie uma senha em Ajustes para não precisar do e-mail nas próximas vezes.`;
+}
+$('#gateLink').addEventListener('click', gateLink);
+$('#gateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('#gateEmail').value.trim(), password = $('#gatePass').value;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ $('#gateEmail').focus(); return toast('Digite um e-mail válido.'); }
+  if (!password){ $('#gatePass').focus(); return toast('Digite sua senha. Se ainda não criou uma, use o link por e-mail.'); }
+  const b = $('#gateSend'); b.disabled = true;
+  try {
+    const c = await supaClient();
+    const r = await c.auth.signInWithPassword({email, password});
+    if (r.error) throw r.error;
+    try { localStorage.setItem('bussola-ultimo-email', email); } catch {}
+    location.reload();
+  } catch(err){
+    toast(/invalid/i.test(err?.message || '') ? '<b>E-mail ou senha incorretos.</b> Se ainda não criou uma senha, use o link por e-mail.' : '<b>Não consegui entrar agora.</b> Tente de novo em alguns segundos.', 7000);
+  } finally { b.disabled = false; }
+});
+$('#acctPassSave').addEventListener('click', async () => {
+  const p = $('#acctPass').value;
+  if (p.length < 8){ $('#acctPass').focus(); return toast('A senha precisa ter pelo menos 8 caracteres.'); }
+  const b = $('#acctPassSave'); b.disabled = true;
+  try {
+    const c = await supaClient(); const r = await c.auth.updateUser({password: p});
+    if (r.error) throw r.error;
+    $('#acctPass').value = ''; try { localStorage.setItem('bussola-tem-senha', '1'); } catch {}
+    toast('<b>Senha salva.</b> Nas próximas vezes, é só entrar com e-mail e senha.', 7000);
+  } catch(err){
+    toast(/weak|short|characters/i.test(err?.message || '') ? '<b>Senha fraca.</b> Use letras e números, com pelo menos 8 caracteres.' : /reauth|recent/i.test(err?.message || '') ? '<b>Por segurança, entre de novo pelo link do e-mail</b> e depois crie a senha.' : '<b>Não consegui salvar a senha.</b> Tente de novo.', 8000);
+  } finally { b.disabled = false; }
 });
 $('#acctOutBtn').addEventListener('click', async () => { try { const c = await supaClient(); await c.auth.signOut(); } catch {} location.reload(); });
 
