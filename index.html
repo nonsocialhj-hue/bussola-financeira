@@ -859,7 +859,13 @@ async function supaClient(){
   supa.client = createClient(SUPA.url, SUPA.key, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
   return supa.client;
 }
-const supaErr = error => { const e = new Error(error.message || 'erro'); e.code = error.code || 'unavailable'; return e; };
+const supaErr = error => {
+  const e = new Error(error.message || 'erro');
+  // 42501 = permissão negada pelo banco; PGRST301/JWT = sessão expirada
+  e.code = error.code === '42501' || /permission denied|row-level security/i.test(error.message || '') ? 'permission' : /jwt|token/i.test(error.message || '') ? 'session' : (error.code || 'unavailable');
+  console.error('[Bússola] erro do servidor:', error.code, error.message);
+  return e;
+};
 async function supaLoadAll(c, uid){
   const s = await c.from('settings').select('data').eq('user_id', uid).maybeSingle();
   if (s.error) throw supaErr(s.error);
@@ -1078,6 +1084,8 @@ function showSync(msg){ const b = $('#syncBanner'); b.hidden = !msg; if (msg) b.
 function writeFail(e){
   if (e && e.code === 'invalid_argument'){ store.readonly = true; toast('<b>Somente leitura.</b> Seu acesso a este app não permite salvar dados. Peça para quem compartilhou te dar acesso de colaborador.'); }
   else if (e && e.code === 'quota_exceeded') toast('<b>Espaço cheio.</b> Apague lançamentos antigos ou baixe um backup e limpe os dados.');
+  else if (e && e.code === 'permission') toast('<b>Não salvou: o servidor recusou a mudança</b> (permissão do banco de dados). Ela aparece aqui, mas some ao recarregar.', 10000);
+  else if (e && e.code === 'session') toast('<b>Não salvou: sua sessão expirou.</b> Saia e entre de novo na conta.', 10000);
   else toast('<b>Não salvou.</b> A conexão falhou. Tente de novo em alguns segundos.');
 }
 async function persistTx(t){ if (store.mode === 'cloud'){ const {id, ...body} = t; try { await store.txCol.doc(id).set(body); } catch(e){ writeFail(e); } } else lsWrite(); }
