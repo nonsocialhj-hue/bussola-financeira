@@ -653,7 +653,8 @@ body.gated .wrap{display:none!important}
     <input id="gateEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="Seu e-mail" required>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
     <button class="btn primary" id="gateSend" type="submit">Entrar</button>
-    <button class="btn ghost" id="gateLink" type="button">Primeiro acesso ou esqueci a senha: receber link por e-mail</button>
+    <button class="link-btn" id="gateMode" type="button" style="align-self:center">Ainda não tem conta? Criar conta</button>
+    <button class="btn ghost" id="gateLink" type="button">Esqueci a senha: receber link por e-mail</button>
     <div class="gate-sent" id="gateSent" hidden></div>
   </form>
 </section>
@@ -974,20 +975,44 @@ async function gateLink(){
   s.innerHTML = `<b>Link enviado para ${esc(email)}.</b><br>Abra o e-mail <b>neste aparelho e neste navegador</b> e toque no link para entrar. Depois, crie uma senha em Ajustes para não precisar do e-mail nas próximas vezes.`;
 }
 $('#gateLink').addEventListener('click', gateLink);
+let gateSignup = false;
+$('#gateMode').addEventListener('click', () => {
+  gateSignup = !gateSignup;
+  $('#gateSend').textContent = gateSignup ? 'Criar conta' : 'Entrar';
+  $('#gateMode').textContent = gateSignup ? 'Já tem conta? Entrar' : 'Ainda não tem conta? Criar conta';
+  $('#gatePass').placeholder = gateSignup ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha';
+  $('#gatePass').autocomplete = gateSignup ? 'new-password' : 'current-password';
+  $('#gateLink').hidden = gateSignup; $('#gateSent').hidden = true; $('#gatePass').focus();
+});
 $('#gateForm').addEventListener('submit', async e => {
   e.preventDefault();
   const email = $('#gateEmail').value.trim(), password = $('#gatePass').value;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ $('#gateEmail').focus(); return toast('Digite um e-mail válido.'); }
-  if (!password){ $('#gatePass').focus(); return toast('Digite sua senha. Se ainda não criou uma, use o link por e-mail.'); }
+  if (!password){ $('#gatePass').focus(); return toast(gateSignup ? 'Crie uma senha com pelo menos 8 caracteres.' : 'Digite sua senha.'); }
+  if (gateSignup && password.length < 8){ $('#gatePass').focus(); return toast('A senha precisa ter pelo menos 8 caracteres.'); }
   const b = $('#gateSend'); b.disabled = true;
   try {
     const c = await supaClient();
+    if (gateSignup){
+      const r = await c.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}});
+      if (r.error) throw r.error;
+      try { localStorage.setItem('bussola-ultimo-email', email); localStorage.setItem('bussola-tem-senha', '1'); } catch {}
+      // se o projeto exigir confirmação por e-mail, a conta só vale depois do clique no link
+      if (!r.data.session){ const s = $('#gateSent'); s.hidden = false; s.innerHTML = `<b>Conta criada!</b> Enviamos um e-mail de confirmação para ${esc(email)}. Toque no link e depois entre com sua senha.`; return; }
+      location.reload(); return;
+    }
     const r = await c.auth.signInWithPassword({email, password});
     if (r.error) throw r.error;
     try { localStorage.setItem('bussola-ultimo-email', email); } catch {}
     location.reload();
   } catch(err){
-    toast(/invalid/i.test(err?.message || '') ? '<b>E-mail ou senha incorretos.</b> Se ainda não criou uma senha, use o link por e-mail.' : '<b>Não consegui entrar agora.</b> Tente de novo em alguns segundos.', 7000);
+    const m = err?.message || '';
+    toast(/already registered|already exists/i.test(m) ? '<b>Esse e-mail já tem conta.</b> Toque em "Já tem conta? Entrar".'
+      : /invalid login|invalid credentials/i.test(m) ? '<b>E-mail ou senha incorretos.</b> Se ainda não tem conta, toque em "Criar conta".'
+      : /not confirmed/i.test(m) ? '<b>Falta confirmar o e-mail.</b> Toque no link que enviamos e tente de novo.'
+      : /weak|characters|short/i.test(m) ? '<b>Senha fraca.</b> Use letras e números, com pelo menos 8 caracteres.'
+      : /rate|seconds/i.test(m) ? '<b>Muitas tentativas seguidas.</b> Espere um minuto e tente de novo.'
+      : '<b>Não consegui agora.</b> Tente de novo em alguns segundos.', 8000);
   } finally { b.disabled = false; }
 });
 $('#acctPassSave').addEventListener('click', async () => {
