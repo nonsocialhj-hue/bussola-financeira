@@ -977,9 +977,8 @@ async function supaMigrate(c, uid, cloud){
       toast(`<b>Pronto!</b> ${missing.length} lançamentos deste navegador agora estão na sua conta.`, 7000);
     } catch { toast('<b>Não consegui enviar agora.</b> Tente de novo em alguns segundos.'); }
   };
-  if (!cloud.tx.length && !cloud.settings) return up();
   const b = $('#syncBanner'); b.hidden = false;
-  b.innerHTML = `<span>Este navegador tem <b>${missing.length} lançamentos</b> que ainda não estão na sua conta.</span><button class="btn" id="migGo">Enviar para a conta</button><button class="btn ghost" id="migNo">Agora não</button>`;
+  b.innerHTML = `<span>Este navegador tem <b>${missing.length} lançamentos</b> feitos sem login. Eles são seus? Se forem, envie para a conta <b>${esc(supa.user?.email || '')}</b>. Se o aparelho é de outra pessoa, toque em Não são meus.</span><button class="btn" id="migGo">Enviar para a conta</button><button class="btn ghost" id="migNo">Não são meus</button>`;
   $('#migGo').onclick = () => { b.hidden = true; up(); };
   $('#migNo').onclick = () => { b.hidden = true; mark(); };
 }
@@ -993,6 +992,16 @@ function renderAcct(){
   if (u) $('#acctWho').textContent = u.email || '';
 }
 $('#acctBtn').addEventListener('click', () => $('#openPrefs').click());
+// traduz os erros do login para algo que a pessoa entenda
+function authMsg(err, fallback){
+  const m = (err && (err.message || err.code)) || '';
+  if (/not authori[sz]ed/i.test(m)) return '<b>Este e-mail não pode receber mensagens do app ainda.</b> Avise quem te mandou o link do Bússola.';
+  if (/email rate|over_email_send/i.test(m)) return '<b>Limite de e-mails do app atingido.</b> Tente de novo daqui a uma hora.';
+  if (/sending.*(confirmation|magic|recovery)|send.*email/i.test(m)) return '<b>Não consegui enviar o e-mail.</b> Tente de novo em alguns minutos ou avise quem te mandou o link.';
+  if (/rate|seconds|too many/i.test(m)) return '<b>Muitas tentativas seguidas.</b> Espere um minuto e tente de novo.';
+  if (/failed to fetch|network|load failed|fetch/i.test(m)) return '<b>Sem conexão com o servidor.</b> Confira sua internet. Se continuar, o servidor pode estar em manutenção.';
+  return fallback;
+}
 // envia o link de acesso; devolve true se deu certo
 async function sendLink(email, btn){
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('Digite um e-mail válido.'); return false; }
@@ -1003,7 +1012,7 @@ async function sendLink(email, btn){
     if (r.error) throw r.error;
     return true;
   } catch(e){
-    toast(e && /rate|seconds/i.test(e.message || '') ? '<b>Muitos pedidos seguidos.</b> Espere um minuto antes de pedir outro link.' : '<b>Não consegui enviar o link.</b> Confira o e-mail e tente de novo.');
+    toast(authMsg(e, '<b>Não consegui enviar o link.</b> Confira o e-mail e tente de novo.'), 8000);
     return false;
   } finally { btn.disabled = false; }
 }
@@ -1061,8 +1070,7 @@ $('#gateForm').addEventListener('submit', async e => {
       : /invalid login|invalid credentials/i.test(m) ? '<b>E-mail ou senha incorretos.</b> Se ainda não tem conta, toque em "Criar conta".'
       : /not confirmed/i.test(m) ? '<b>Falta confirmar o e-mail.</b> Toque no link que enviamos e tente de novo.'
       : /weak|characters|short/i.test(m) ? '<b>Senha fraca.</b> Use letras e números, com pelo menos 8 caracteres.'
-      : /rate|seconds/i.test(m) ? '<b>Muitas tentativas seguidas.</b> Espere um minuto e tente de novo.'
-      : '<b>Não consegui agora.</b> Tente de novo em alguns segundos.', 8000);
+      : authMsg(err, '<b>Não consegui agora.</b> Tente de novo em alguns segundos.'), 8000);
   } finally { b.disabled = false; }
 });
 $('#acctPassSave').addEventListener('click', async () => {
@@ -1075,7 +1083,7 @@ $('#acctPassSave').addEventListener('click', async () => {
     $('#acctPass').value = ''; try { localStorage.setItem('bussola-tem-senha', '1'); } catch {}
     toast('<b>Senha salva.</b> Nas próximas vezes, é só entrar com e-mail e senha.', 7000);
   } catch(err){
-    toast(/weak|short|characters/i.test(err?.message || '') ? '<b>Senha fraca.</b> Use letras e números, com pelo menos 8 caracteres.' : /reauth|recent/i.test(err?.message || '') ? '<b>Por segurança, entre de novo pelo link do e-mail</b> e depois crie a senha.' : '<b>Não consegui salvar a senha.</b> Tente de novo.', 8000);
+    toast(/weak|short|characters/i.test(err?.message || '') ? '<b>Senha fraca.</b> Use letras e números, com pelo menos 8 caracteres.' : /reauth|recent/i.test(err?.message || '') ? '<b>Por segurança, entre de novo pelo link do e-mail</b> e depois crie a senha.' : authMsg(err, '<b>Não consegui salvar a senha.</b> Tente de novo.'), 8000);
   } finally { b.disabled = false; }
 });
 $('#acctOutBtn').addEventListener('click', async () => { try { const c = await supaClient(); await c.auth.signOut(); } catch {} location.reload(); });
